@@ -168,4 +168,25 @@ describe('Text Diff App - End-to-End Tests', () => {
     expect(secondResult.leftHTML).toBeTruthy()
     expect(secondResult.rightHTML).toBeTruthy()
   })
+
+  describe('line numbering', () => {
+    // Both inputs are 7 lines with no trailing newline
+    const original = '1\n1a\n2\n3\n4\n5\n6'
+    const modified = '0\n1\n2\n2a\n3\n4\n5'
+
+    const lineNumbers = (html) =>
+      [...html.matchAll(/<span class="line-number">(\d*)<\/span>/g)].map(match => match[1])
+
+    it('should number each side by its own input lines, leaving placeholders blank', async () => {
+      const { createTextDiffApp } = await import('../../src/app/app.js')
+      const app = createTextDiffApp()
+      app.initialize()
+
+      const { leftHTML, rightHTML } = app.performDiff(original, modified)
+
+      expect(lineNumbers(leftHTML)).toEqual(['', '1', '2', '3', '', '4', '5', '6', '7'])
+      expect(lineNumbers(rightHTML)).toEqual(['1', '2', '', '3', '4', '5', '6', '7', ''])
+    })
+
+  })
 })

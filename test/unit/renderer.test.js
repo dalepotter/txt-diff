@@ -23,14 +23,19 @@ describe('Renderer', () => {
   })
 
   describe('createLineDiv', () => {
-    it('should create line div with class and content', () => {
-      const result = createLineDiv('test-class', 'content')
+    it('should create line div with class, content and line number', () => {
+      const result = createLineDiv('test-class', 'content', 1)
       expect(result).toBe('<div class="test-class" data-line="1"><span class="line-number">1</span><span class="line-content">content</span></div>')
     })
 
     it('should handle empty content', () => {
-      const result = createLineDiv('empty', '')
+      const result = createLineDiv('empty', '', 1)
       expect(result).toBe('<div class="empty" data-line="1"><span class="line-number">1</span><span class="line-content"></span></div>')
+    })
+
+    it('should leave the line number blank when none is given', () => {
+      const result = createLineDiv('placeholder', '')
+      expect(result).toBe('<div class="placeholder" data-line=""><span class="line-number"></span><span class="line-content"></span></div>')
     })
   })
 
@@ -61,17 +66,17 @@ describe('Renderer', () => {
     const linePairRenderer = renderLinePair(mockWordDiffer)
 
     it('should handle addition only', () => {
-      const result = linePairRenderer('', 'new line')
+      const result = linePairRenderer(undefined, 'new line')
 
-      expect(result.left).toBe('<div class="placeholder" data-line="1"><span class="line-number">1</span><span class="line-content"></span></div>')
+      expect(result.left).toBe('<div class="placeholder" data-line=""><span class="line-number"></span><span class="line-content"></span></div>')
       expect(result.right).toBe('<div class="added" data-line="1"><span class="line-number">1</span><span class="line-content"><span class="word-added">new line</span></span></div>')
     })
 
     it('should handle removal only', () => {
-      const result = linePairRenderer('old line', '')
+      const result = linePairRenderer('old line', undefined)
 
       expect(result.left).toBe('<div class="removed" data-line="1"><span class="line-number">1</span><span class="line-content"><span class="word-removed">old line</span></span></div>')
-      expect(result.right).toBe('<div class="placeholder" data-line="1"><span class="line-number">1</span><span class="line-content"></span></div>')
+      expect(result.right).toBe('<div class="placeholder" data-line=""><span class="line-number"></span><span class="line-content"></span></div>')
     })
 
     it('should handle modification with word diff', () => {
@@ -81,11 +86,19 @@ describe('Renderer', () => {
       expect(result.right).toBe('<div class="added" data-line="1"><span class="line-number">1</span><span class="line-content"><span class="word-added">new</span></span></div>')
     })
 
-    it('should handle empty inputs', () => {
-      const result = linePairRenderer('', '')
+    it('should handle absent inputs', () => {
+      const result = linePairRenderer(undefined, undefined)
 
       expect(result.left).toBe('')
       expect(result.right).toBe('')
+    })
+
+    it('should treat an empty string as a genuine blank line, not an absent one', () => {
+      const result = linePairRenderer('', undefined)
+
+      expect(result.left).toContain('class="removed"')
+      expect(result.left).toContain('data-line="1"')
+      expect(result.right).toContain('class="placeholder"')
     })
   })
 
@@ -249,34 +262,30 @@ describe('Renderer', () => {
   })
 
   describe('Line Counter', () => {
-    it('should increment line counter for each createLineDiv call', () => {
-      resetLineCounter()
+    it('should increment line counter for each rendered line', () => {
+      const line1 = renderUnchangedLine('content1')
+      const line2 = renderUnchangedLine('content2')
+      const line3 = renderUnchangedLine('content3')
 
-      const line1 = createLineDiv('test', 'content1')
-      const line2 = createLineDiv('test', 'content2')
-      const line3 = createLineDiv('test', 'content3')
-
-      expect(line1).toContain('data-line="1"')
-      expect(line2).toContain('data-line="2"')
-      expect(line3).toContain('data-line="3"')
+      expect(line1.left).toContain('data-line="1"')
+      expect(line2.left).toContain('data-line="2"')
+      expect(line3.left).toContain('data-line="3"')
     })
 
     it('should reset line counter when resetLineCounter is called', () => {
-      // Create some lines to increment counter
-      createLineDiv('test', 'content1')
-      createLineDiv('test', 'content2')
+      renderUnchangedLine('content1')
+      renderUnchangedLine('content2')
 
-      // Reset and verify it starts from 1 again
       resetLineCounter()
-      const line1 = createLineDiv('test', 'content')
+      const line1 = renderUnchangedLine('content')
 
-      expect(line1).toContain('data-line="1"')
+      expect(line1.left).toContain('data-line="1"')
+      expect(line1.right).toContain('data-line="1"')
     })
 
     it('should reset line counter in renderAllGroups', () => {
-      // Create some lines to increment counter
-      createLineDiv('test', 'content1')
-      createLineDiv('test', 'content2')
+      renderUnchangedLine('content1')
+      renderUnchangedLine('content2')
 
       const mockWordDiffer = (oldLine, newLine) => [oldLine, newLine]
       const mockExtractLines = (parts) => parts.map(part => part.value.split('\n').filter(line => line))
@@ -303,7 +312,7 @@ describe('Renderer', () => {
     })
 
     it('should include line-number and line-content spans in every line', () => {
-      const result = createLineDiv('test-class', 'test content')
+      const result = createLineDiv('test-class', 'test content', 1)
 
       expect(result).toContain('<span class="line-number">1</span>')
       expect(result).toContain('<span class="line-content">test content</span>')
@@ -334,11 +343,30 @@ describe('Renderer', () => {
       expect(changed.right).toContain('<span class="line-number">2</span>')
     })
 
-    it('should handle empty content with proper line number structure', () => {
+    it('should give placeholders an empty line number span', () => {
       const result = createLineDiv('placeholder', '')
 
-      expect(result).toContain('<span class="line-number">1</span>')
+      expect(result).toContain('<span class="line-number"></span>')
       expect(result).toContain('<span class="line-content"></span>')
+    })
+
+    it('should number each side independently, skipping placeholders', () => {
+      const mockWordDiffer = (oldLine, newLine) => [oldLine, newLine]
+      const mockExtractLines = (parts) => parts.flatMap(part => part.value.split('\n').filter(line => line))
+
+      // Original: a, x, b   Modified: a, b, y
+      const groupedDiff = [
+        { unchanged: [{ value: 'a\n' }], removed: [], added: [] },
+        { unchanged: [], removed: [{ value: 'x\n' }], added: [] },
+        { unchanged: [{ value: 'b\n' }], removed: [], added: [] },
+        { unchanged: [], removed: [], added: [{ value: 'y\n' }] }
+      ]
+
+      const result = renderAllGroups(groupedDiff, mockWordDiffer, mockExtractLines)
+      const numbers = (html) => html.match(/data-line="(\d*)"/)[1]
+
+      expect(result.map(row => numbers(row.left))).toEqual(['1', '2', '3', ''])
+      expect(result.map(row => numbers(row.right))).toEqual(['1', '', '2', '3'])
     })
 
     it('should wrap word-diffed content inside line-content span', () => {
