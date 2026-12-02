@@ -59,6 +59,18 @@ describe('Text Diff App - End-to-End Tests', () => {
     expect(result.rightHTML).toContain('Line 2')
   })
 
+  it('should not flag the final shared line as changed when there is no trailing newline', async () => {
+    const { createTextDiffApp } = await import('../../src/app/app.js')
+    const app = createTextDiffApp()
+    app.initialize()
+
+    // Neither input ends with a newline, so "5" is "5\n" on the left but "5" on the right
+    const { leftHTML, rightHTML } = app.performDiff('4\n5\n6', '4\n5')
+
+    expect(leftHTML).toContain('<div class="unchanged" data-line="2"><span class="line-number">2</span><span class="line-content">5</span></div>')
+    expect(rightHTML).toContain('<div class="unchanged" data-line="2"><span class="line-number">2</span><span class="line-content">5</span></div>')
+  })
+
   it('should handle view toggle functionality', async () => {
     const { createTextDiffApp } = await import('../../src/app/app.js')
 

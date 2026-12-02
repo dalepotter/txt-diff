@@ -103,7 +103,9 @@ const createDiffApp = (config = {}) => {
   };
 
   const performDiff = (text1, text2) => {
-    const groupedDiff = processLineDiff(diffLines, text1, text2);
+    // Ignore a missing trailing newline so the final line isn't flagged as changed
+    const diffLinesIgnoringEof = (a, b) => diffLines(a, b, { ignoreNewlineAtEof: true });
+    const groupedDiff = processLineDiff(diffLinesIgnoringEof, text1, text2);
     const renderedLines = renderAllGroups(groupedDiff, wordDiffer, extractLines);
 
     // Check if we're in unified view mode
